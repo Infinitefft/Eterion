@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 
+import { appendNode } from '@/features/generative-ui/utils/appendNode';
+
+import { reconcileUIInteractions } from './ui-interaction';
+
+import type { UIState } from '@/features/generative-ui/types/ui-block';
 import type { ServerThreadEvent }  from '@/service/im/protocol';
 import type { IMConnectionState } from '@/service/im/transport';
 import type {
@@ -16,6 +21,8 @@ import type {
   ThreadId,
   ThreadRecord,
 } from '@/service/im/types';
+
+import type { UIInteractions } from './ui-interaction';
 
 type IMLoadState = 
   | { status: 'idle' | 'loading' | 'ready' }
@@ -40,6 +47,7 @@ export interface IMStore {
     messages: MessageState[],
     runs: RunState[],
     blocks: AgentBlockState[],
+    uiInteractions?: UIInteractions,
   }>>;
 
   // 根据 IM 分发的消息类型进行判断，然后保存到 detailsByThread 中
@@ -66,6 +74,10 @@ export interface IMStore {
   setConnectionState(connection: Readonly<IMConnectionState>): void;
 
   reset(): void;
+
+  updateUIField(threadId: ThreadId, messageId: MessageId, blockId: string, key: string, value: UIState[string]): void;
+  touchUIFields(threadId: ThreadId, messageId: MessageId, blockId: string, keys: string[]): void;
+  setUISubmitError(threadId: ThreadId, messageId: MessageId, blockId: string, error: string | null): void;
 
   addSendingMessage(
     threadId: ThreadId,
@@ -165,17 +177,46 @@ export const useIMStore = create<IMStore>()(
               break;
             }
 
-            case 'message.delta': {
-              const message = state.detailsByThread[event.threadId]?.messages.find(
-                (item) => item.id === event.messageId
-              )
-
-              if (!message) {
+            case 'message.content': {
+              const detail = state.detailsByThread[event.threadId];
+              const message = detail?.messages.find((item) => item.id === event.messageId);
+              if (!detail || !message || message.status !== 'streaming') {
                 break;
               }
-
-              message.content += event.payload.delta;
-
+              const content = event.payload;
+              switch (content.type) {
+                case 'text.delta': {
+                  const parts = message.parts ??= [];
+                  const last = parts.at(-1);
+                  if (last?.type === 'text') {
+                    last.text += content.text;
+                  } else {
+                    parts.push({ type: 'text', text: content.text });
+                  }
+                  message.content += content.text;
+                  break;
+                }
+                case 'ui.start': {
+                  (message.parts ??= []).push({
+                    type: 'ui', id: content.block.id,
+                    block: { ...content.block, tree: null },
+                  });
+                  detail.uiInteractions = reconcileUIInteractions(detail.messages, detail.uiInteractions);
+                  break;
+                }
+                case 'ui.node': {
+                  const part = message.parts?.find((item) => item.type === 'ui' && item.id === content.blockId);
+                  if (part?.type === 'ui') {
+                    part.block.tree = appendNode(part.block.tree, content.node);
+                  }
+                  break;
+                }
+                case 'warning':
+                  (message.contentWarnings ??= []).push(content);
+                  break;
+                case 'ui.end':
+                  break;
+              }
               break;
             }
 
@@ -198,6 +239,7 @@ export const useIMStore = create<IMStore>()(
                 threadId: event.threadId,
                 runId: event.runId ?? current?.runId ?? null,
                 ...event.payload,
+                contentWarnings: current?.contentWarnings,
               }
 
               if (index === -1) {
@@ -205,6 +247,7 @@ export const useIMStore = create<IMStore>()(
               } else {
                 detail.messages[index] = message;
               }
+              detail.uiInteractions = reconcileUIInteractions(detail.messages, detail.uiInteractions);
 
               break;
             }
@@ -434,6 +477,7 @@ export const useIMStore = create<IMStore>()(
     applySnapshot: (snapshot) => {
       set((state) => {
         const { thread, messages, runs, blocks } = snapshot;
+        const previousDetail = state.detailsByThread[thread.id];
         const previousTools = new Map(
           state.detailsByThread[thread.id]?.blocks
             .filter((block) => block.kind === 'tool')
@@ -450,7 +494,11 @@ export const useIMStore = create<IMStore>()(
           ) ?? [];
 
         state.detailsByThread[thread.id] = {
-          messages: [...messages, ...loadMessages].sort((a, b) => (
+          uiInteractions: reconcileUIInteractions(messages, previousDetail?.uiInteractions),
+          messages: [...messages.map((message) => ({
+            ...message,
+            contentWarnings: previousDetail?.messages.find((item) => item.id === message.id)?.contentWarnings,
+          })), ...loadMessages].sort((a, b) => (
             a.createdAt - b.createdAt
           )),
           runs,
@@ -498,6 +546,38 @@ export const useIMStore = create<IMStore>()(
       })
     },
 
+    updateUIField: (threadId, messageId, blockId, key, value) => {
+      set((state) => {
+        const interaction = state.detailsByThread[threadId]?.uiInteractions?.[messageId]?.[blockId];
+        if (!interaction || !Object.hasOwn(interaction.values, key)) {
+          return;
+        }
+        interaction.values[key] = value;
+        interaction.touched[key] = true;
+      });
+    },
+
+    touchUIFields: (threadId, messageId, blockId, keys) => {
+      set((state) => {
+        const interaction = state.detailsByThread[threadId]?.uiInteractions?.[messageId]?.[blockId];
+        if (!interaction) {
+          return;
+        }
+        for (const key of keys) {
+          interaction.touched[key] = true;
+        }
+      });
+    },
+
+    setUISubmitError: (threadId, messageId, blockId, error) => {
+      set((state) => {
+        const interaction = state.detailsByThread[threadId]?.uiInteractions?.[messageId]?.[blockId];
+        if (interaction) {
+          interaction.submitError = error;
+        }
+      });
+    },
+
     reset: () => {
       // 这里的 getInitialState() 是 Zustand 已有的方法。
       // 通过 Immer 更新数据时，初始状态不会被修改，因此可以用它恢复默认值，也避免手动重复写一遍所有初始字段。
@@ -519,6 +599,7 @@ export const useIMStore = create<IMStore>()(
           role: 'user',
           format: 'plain_text',
           content,
+          parts: null,
           status: 'sending',
           createdAt: Date.now(),
           completedAt: null,

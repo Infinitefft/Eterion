@@ -69,7 +69,7 @@ function snapshot(threadId = 'thread-a'): ThreadSnapshot {
     thread: { id: threadId, title: '会话', createdAt: 1, updatedAt: 2 },
     messages: [{
       id: 'assistant-a', threadId, runId: 'run-a', role: 'assistant',
-      format: 'plain_text', content: 'AB', status: 'streaming',
+      parts: null, format: 'plain_text', content: 'AB', status: 'streaming',
       createdAt: 1, completedAt: null, error: null,
     }],
     runs: [],
@@ -84,8 +84,8 @@ function emit(event: ServerThreadEvent) {
 
 function emitDelta(seqId: number, delta: string) {
   emit({
-    type: 'message.delta', threadId: 'thread-a', runId: 'run-a',
-    messageId: 'assistant-a', seqId, timestamp: seqId, payload: { delta },
+    type: 'message.content', threadId: 'thread-a', runId: 'run-a',
+    messageId: 'assistant-a', seqId, timestamp: seqId, payload: { type: 'text.delta', text: delta },
   });
 }
 
@@ -152,7 +152,7 @@ describe('animation frame delta updates', () => {
     await load();
     emitDelta(3, 'C');
     emit({ type: 'message.completed', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
-      seqId: 4, timestamp: 4, payload: { role: 'assistant', format: 'plain_text', content: 'ABC',
+      seqId: 4, timestamp: 4, payload: { role: 'assistant', parts: null, format: 'plain_text', content: 'ABC',
         status: 'completed', createdAt: 1, completedAt: 4, error: null } });
     expect(useIMStore.getState().detailsByThread['thread-a']?.messages[0])
       .toMatchObject({ content: 'ABC', status: 'completed' });
@@ -185,6 +185,48 @@ describe('animation frame delta updates', () => {
     expect(useIMStore.getState().detailsByThread).toEqual({});
   });
 
+  it('batches nodes and flushes block boundaries without resetting user edits', async () => {
+    await load();
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 3, timestamp: 3,
+      payload: { type: 'ui.start', block: { id: 'form', initialState: { name: '' } } } });
+    useIMStore.getState().updateUIField('thread-a', 'assistant-a', 'form', 'name', 'Alice');
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 4, timestamp: 4, payload: { type: 'ui.node', blockId: 'form',
+        node: { id: 'root', parentId: null, type: 'card', label: 'Form' } } });
+    const before = useIMStore.getState().detailsByThread['thread-a'];
+    expect(before?.messages[0].parts?.[0]).toMatchObject({ block: { tree: null } });
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 5, timestamp: 5, payload: { type: 'ui.end', blockId: 'form' } });
+    const detail = useIMStore.getState().detailsByThread['thread-a'];
+    expect(detail?.messages[0].parts?.[0]).toMatchObject({ block: { tree: { id: 'root', children: [] } } });
+    expect(detail?.uiInteractions?.['assistant-a'].form.values.name).toBe('Alice');
+    paint();
+    expect(useIMStore.getState().detailsByThread['thread-a']).toBe(detail);
+  });
+
+  it('flushes nodes before warnings and discards queued nodes after thread deletion', async () => {
+    await load();
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 3, timestamp: 3,
+      payload: { type: 'ui.start', block: { id: 'form', initialState: {} } } });
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 4, timestamp: 4, payload: { type: 'ui.node', blockId: 'form',
+        node: { id: 'root', parentId: null, type: 'card', label: 'Form' } } });
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 5, timestamp: 5, payload: { type: 'warning', code: 'invalid_ui', message: 'invalid node' } });
+    expect(useIMStore.getState().detailsByThread['thread-a']?.messages[0]).toMatchObject({
+      status: 'streaming', contentWarnings: [{ message: 'invalid node' }],
+      parts: [{ type: 'ui', block: { tree: { id: 'root' } } }],
+    });
+    emit({ type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 6, timestamp: 6, payload: { type: 'ui.node', blockId: 'form',
+        node: { id: 'child', parentId: 'root', type: 'card', label: 'Child' } } });
+    useIMStore.setState({ detailsByThread: {} });
+    paint();
+    expect(useIMStore.getState().detailsByThread['thread-a']).toBeUndefined();
+  });
+
   it.each(['identity', 'destroy'] as const)('discards scheduled text on %s changes', async (reason) => {
     await load();
     emitDelta(3, 'C');
@@ -197,6 +239,41 @@ describe('animation frame delta updates', () => {
 });
 
 describe('thread snapshot synchronization', () => {
+  it('recovers missing UI nodes from a snapshot and applies buffered nodes exactly once', async () => {
+    const initial = snapshot();
+    initial.messages[0].parts = [{ type: 'ui', id: 'form', block: {
+      id: 'form', initialState: { name: '' }, tree: null,
+    } }];
+    vi.mocked(fetchThreadSnapshot).mockResolvedValueOnce(initial);
+    await synchronizeThread('thread-a');
+    useIMStore.getState().updateUIField('thread-a', 'assistant-a', 'form', 'name', 'Alice');
+    const response = deferred<ThreadSnapshot>();
+    vi.mocked(fetchThreadSnapshot).mockReturnValueOnce(response.promise);
+    const child: ServerThreadEvent = {
+      type: 'message.content', threadId: 'thread-a', runId: 'run-a', messageId: 'assistant-a',
+      seqId: 4, timestamp: 4, payload: { type: 'ui.node', blockId: 'form', node: {
+        id: 'input', parentId: 'root', type: 'input', label: 'Name', bind: 'name',
+      } },
+    };
+    emit(child); // The root event at sequence 3 is missing.
+    await Promise.resolve();
+    const recovered = snapshot();
+    recovered.lastSeqId = 3;
+    recovered.messages[0].parts = [{ type: 'ui', id: 'form', block: {
+      id: 'form', initialState: { name: '' },
+      tree: { id: 'root', type: 'card', label: 'Form', children: [] },
+    } }];
+    const pending = synchronizeThread('thread-a');
+    response.resolve(recovered);
+    await pending;
+    emit(child);
+    const detail = useIMStore.getState().detailsByThread['thread-a'];
+    expect(detail?.messages[0].parts?.[0]).toMatchObject({ block: { tree: {
+      children: [{ id: 'input', bind: 'name' }],
+    } } });
+    expect(detail?.uiInteractions?.['assistant-a'].form.values.name).toBe('Alice');
+  });
+
   it('recovers a missing delta and delivers buffered completion events once', async () => {
     vi.mocked(fetchThreadSnapshot).mockResolvedValueOnce(snapshot());
     await synchronizeThread('thread-a');
@@ -213,7 +290,7 @@ describe('thread snapshot synchronization', () => {
     const completed: ServerThreadEvent = {
       type: 'message.completed', threadId: 'thread-a', runId: 'run-a',
       messageId: 'assistant-a', seqId: 5, timestamp: 5,
-      payload: { role: 'assistant', format: 'plain_text', content: 'ABCD',
+      payload: { role: 'assistant', parts: null, format: 'plain_text', content: 'ABCD',
         status: 'completed', createdAt: 1, completedAt: 5, error: null },
     };
     emit(completed);
@@ -319,7 +396,7 @@ describe('thread snapshot synchronization', () => {
     emit({
       type: 'message.started', threadId: 'thread-a', runId: 'run-a',
       messageId: 'assistant-a', seqId: 1, timestamp: 1,
-      payload: { role: 'assistant', format: 'plain_text', createdAt: 1 },
+      payload: { role: 'assistant', parts: [], format: 'plain_text', createdAt: 1 },
     });
     emitDelta(2, 'B');
     emitDelta(3, 'C');

@@ -88,7 +88,7 @@ export function initializeIMService(): IMService {
       const store = useIMStore.getState();
       // 删除会话之后到帧提交之前，旧 delta 不能重新创建它。
       store.applyEnvelope(events.filter((event) =>
-        (event.type !== 'thinking.delta' && event.type !== 'message.delta') ||
+        (event.type !== 'thinking.delta' && event.type !== 'message.content') ||
         store.detailsByThread[event.threadId] !== undefined,
       ));
     });
@@ -109,7 +109,7 @@ export function initializeIMService(): IMService {
             frameEvents.flush();
             const previous = useIMStore.getState().detailsByThread[envelope.threadId]?.messages
               .find((message) => message.id === envelope.messageId);
-            if (previous && envelope.payload.content.length > previous.content.length) {
+            if (previous?.parts === null && envelope.payload.parts === null && envelope.payload.content.length > previous.content.length) {
               // 只记字数，不输出正文：区分终态补齐与 HTTP 快照覆盖。
               console.warn('IM completion filled missing text', {
                 threadId: envelope.threadId, runId: envelope.runId,
@@ -244,7 +244,7 @@ export function synchronizeThread(threadId: ThreadId): Promise<void> {
             const previous = useIMStore.getState().detailsByThread[threadId];
             for (const message of snapshot.messages) {
               const current = previous?.messages.find((item) => item.id === message.id);
-              if (current?.status === 'streaming' && message.content.length > current.content.length) {
+              if (current?.status === 'streaming' && current.parts === null && message.parts === null && message.content.length > current.content.length) {
                 console.warn('IM snapshot filled missing text', {
                   threadId, runId: message.runId, streamedChars: current.content.length,
                   snapshotChars: message.content.length, lastSeqId: snapshot.lastSeqId,

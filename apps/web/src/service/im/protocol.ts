@@ -1,3 +1,5 @@
+import type { ContentEvent, ContentPart } from '@/features/generative-ui/types/content';
+
 /**
  * IM 应用层协议。
  *
@@ -406,6 +408,7 @@ export interface ThinkingCompletedEvent extends ThreadEventEnvelope<
 
 /** Assistant 正式消息开始生成时的数据。 */
 export interface MessageStartedPayload {
+  parts: ContentPart[];
   /** 当前只允许 Assistant 产生流式正式内容。 */
   role: 'assistant';
 
@@ -428,26 +431,15 @@ export interface MessageStartedEvent extends ThreadEventEnvelope<
   messageId: MessageId;
 }
 
-/** Assistant 正式内容的流式增量。 */
-export interface MessageDeltaPayload {
-  /** 本次追加到正式消息的文本。 */
-  delta: string;
-}
-
-/** Assistant 正式消息产生新内容。 */
-export interface MessageDeltaEvent extends ThreadEventEnvelope<
-  'message.delta',
-  MessageDeltaPayload
-> {
-  /** 正式消息所属的 Run。 */
+/** payload 保留 MVP 内容事件，消息身份和排序信息由外层承载。 */
+export interface MessageContentEvent extends ThreadEventEnvelope<'message.content', ContentEvent> {
   runId: RunId;
-
-  /** 要追加内容的 Assistant Message。 */
   messageId: MessageId;
 }
 
 /** 一条用户或 Assistant 消息进入终态时的完整数据。 */
 export interface MessageCompletedPayload {
+  parts: ContentPart[] | null;
   contextTruncated?: boolean;
   /** 消息发送方。 */
   role: MessageRole;
@@ -600,7 +592,7 @@ export type ServerThreadEvent =
   | ThinkingDeltaEvent
   | ThinkingCompletedEvent
   | MessageStartedEvent
-  | MessageDeltaEvent
+  | MessageContentEvent
   | MessageCompletedEvent
   | ToolStartedEvent
   | ToolCompletedEvent

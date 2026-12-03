@@ -725,7 +725,7 @@ export class IMService {
      * 例如当前已经发布到 seqId=10，
      * 又收到 seqId=9 或 seqId=10。
      *
-     * 如果再次发布，message.delta 等事件
+     * 如果再次发布，message.content 等事件
      * 就可能被状态层重复追加。
      */
     if (stream.lastSeqId !== null && event.seqId <= stream.lastSeqId) {

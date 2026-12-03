@@ -23,7 +23,8 @@ export function createFrameEventBuffer(apply: (events: ServerThreadEvent[]) => v
   function enqueue(event: ServerThreadEvent) {
     pending.push(event);
     if (
-      (event.type !== 'message.delta' && event.type !== 'thinking.delta') ||
+      (event.type !== 'thinking.delta' && !(event.type === 'message.content' &&
+        (event.payload.type === 'text.delta' || event.payload.type === 'ui.node'))) ||
       pending.length >= 256 || typeof requestAnimationFrame !== 'function'
     ) {
       flush();
