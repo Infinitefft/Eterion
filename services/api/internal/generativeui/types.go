@@ -146,3 +146,14 @@ type UINode struct {
 	Node
 	Children []UINode
 }
+
+// ContentEvent 是内容层事件，尚未附加 WS 的消息身份或序号。
+type ContentEvent struct {
+	Type    string    `json:"type"`
+	Text    string    `json:"text,omitempty"`
+	Block   *Block    `json:"block,omitempty"`
+	BlockID string    `json:"blockId,omitempty"`
+	Node    *FlatNode `json:"node,omitempty"`
+	Message string    `json:"message,omitempty"`
+	Code    string    `json:"code,omitempty"`
+}
