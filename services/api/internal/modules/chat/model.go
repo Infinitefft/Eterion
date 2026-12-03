@@ -71,7 +71,7 @@ func (Chat) TableName() string {
 	return "chats"
 }
 
-// Message 第一阶段直接保存文本快照。
+// Message 保存模型原文及可选的结构化展示内容。
 // RunID 为空表示这条消息不是由某次 Agent Run 产生。
 type Message struct {
 	ID      uuid.UUID  `gorm:"type:uuid;primaryKey"`
@@ -80,6 +80,8 @@ type Message struct {
 	Role    MessageRole
 	Status  MessageStatus
 	Content string
+	// nil 对应 SQL NULL，表示尚未采用结构化内容；[] 表示已有结构但暂无片段。
+	Parts json.RawMessage `gorm:"type:jsonb" json:"-"`
 	// 仅供 Agent 恢复上下文，不包含在前端聊天消息 JSON 中。
 	AgentContext     json.RawMessage `gorm:"type:jsonb" json:"-"`
 	ContextTruncated bool            `gorm:"-" json:"-"`
