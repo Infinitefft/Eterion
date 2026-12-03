@@ -2,9 +2,10 @@ package generativeui_test
 
 import (
 	"encoding/json"
-	"github.com/Infinitefft/Eterion/services/api/internal/generativeui/types"
 	"reflect"
 	"testing"
+
+	"github.com/Infinitefft/Eterion/services/api/internal/generativeui"
 )
 
 func TestPartsJSONRoundtrip(t *testing.T) {
@@ -32,7 +33,7 @@ func TestPartsJSONRoundtrip(t *testing.T) {
 		]`,
 	} {
 		t.Run(names[index], func(t *testing.T) {
-			var parts []types.Part
+			var parts []generativeui.Part
 			if err := json.Unmarshal([]byte(input), &parts); err != nil {
 				t.Fatal(err)
 			}
@@ -55,11 +56,11 @@ func TestPartsJSONRoundtrip(t *testing.T) {
 }
 
 func TestPartsConstructedJSON(t *testing.T) {
-	parts := []types.Part{
-		{Type: types.PartTypeText, Text: ""},
-		{Type: types.PartTypeUI, ID: "card", Block: &types.UIBlock{
-			Block: types.Block{ID: "card", InitialState: map[string]any{}},
-			Tree:  &types.UINode{Node: types.Node{ID: "root", Type: "card", Label: "Root", Properties: &types.CardProperties{}}},
+	parts := []generativeui.Part{
+		{Type: generativeui.PartTypeText, Text: ""},
+		{Type: generativeui.PartTypeUI, ID: "card", Block: &generativeui.UIBlock{
+			Block: generativeui.Block{ID: "card", InitialState: map[string]any{}},
+			Tree:  &generativeui.UINode{Node: generativeui.Node{ID: "root", Type: "card", Label: "Root", Properties: &generativeui.CardProperties{}}},
 		}},
 	}
 	encoded, err := json.Marshal(parts)
@@ -73,7 +74,7 @@ func TestPartsConstructedJSON(t *testing.T) {
 	if string(fields[0]["text"]) != `""` || string(fields[0]["type"]) != `"text"` || len(fields[0]) != 2 {
 		t.Fatalf("empty text part has wrong fields: %s", encoded)
 	}
-	var decoded []types.Part
+	var decoded []generativeui.Part
 	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestPartsRejectInvalidShapes(t *testing.T) {
 		`{"type":"ui","id":"x","block":null}`,
 		`{"type":"ui","id":"x","block":{"id":"y","initialState":{},"tree":null}}`,
 	} {
-		var part types.Part
+		var part generativeui.Part
 		if err := json.Unmarshal([]byte(input), &part); err == nil {
 			t.Errorf("accepted invalid part: %s", input)
 		}
@@ -102,21 +103,21 @@ func TestPartsRejectInvalidShapes(t *testing.T) {
 		`{"id":"root","type":"card","label":"Root","children":[],"parentId":null}`,
 		`{"id":"leaf","type":"checkbox","label":"Task","bind":"done","children":[]}`,
 	} {
-		var node types.UINode
+		var node generativeui.UINode
 		if err := json.Unmarshal([]byte(input), &node); err == nil {
 			t.Errorf("accepted invalid tree: %s", input)
 		}
 	}
-	for _, part := range []types.Part{
+	for _, part := range []generativeui.Part{
 		{Type: "unknown"},
-		{Type: types.PartTypeUI, ID: "x"},
-		{Type: types.PartTypeUI, ID: "x", Block: &types.UIBlock{Block: types.Block{ID: "y"}}},
+		{Type: generativeui.PartTypeUI, ID: "x"},
+		{Type: generativeui.PartTypeUI, ID: "x", Block: &generativeui.UIBlock{Block: generativeui.Block{ID: "y"}}},
 	} {
 		if _, err := json.Marshal(part); err == nil {
 			t.Errorf("encoded invalid part: %#v", part)
 		}
 	}
-	leaf := types.UINode{Node: types.Node{ID: "leaf", Type: "checkbox", Label: "Task", Properties: &types.CheckboxProperties{Bind: "done"}}, Children: []types.UINode{}}
+	leaf := generativeui.UINode{Node: generativeui.Node{ID: "leaf", Type: "checkbox", Label: "Task", Properties: &generativeui.CheckboxProperties{Bind: "done"}}, Children: []generativeui.UINode{}}
 	if _, err := json.Marshal(leaf); err == nil {
 		t.Fatal("encoded children on a leaf")
 	}
