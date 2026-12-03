@@ -1,27 +1,17 @@
 import { Fragment, memo } from 'react';
 
-import { getAssistantPlaceholders } from '@/features/chat/model/chatSelectors';
-import type { AgentBlockState, MessageState, RunId, RunState, ThreadId } from '@/service/im/types';
+import { isRunActive } from '@/features/chat/model/chatSelectors';
+import { UIBlockView } from '@/features/generative-ui/UIBlockView';
+import type { MessageState, RunState, ThreadId } from '@/service/im/types';
 import { useIMStore } from '@/store/im-store';
 
-import { AgentRunTrace } from './agent/AgentRunTrace';
-import type { KnowledgeSource } from './agent/KnowledgeSources';
 import { ThinkingIndicator } from './agent/ThinkingIndicator';
 import { CopyTextButton } from './CopyTextButton';
 import { StreamingMarkdown } from './StreamingMarkdown';
 
 const EMPTY_MESSAGES: MessageState[] = [];
 const EMPTY_RUNS: RunState[] = [];
-const EMPTY_BLOCKS: AgentBlockState[] = [];
-
-interface ChatMessageListProps {
-  threadId: ThreadId;
-  onOpenSource: (source: KnowledgeSource) => void;
-}
-
-interface MessageProps {
-  message: MessageState;
-}
+interface MessageProps { message: MessageState }
 
 function getUserMessageStatus(message: MessageState): string | null {
   switch (message.status) {
@@ -38,7 +28,7 @@ function getUserMessageStatus(message: MessageState): string | null {
 }
 
 /** 用户消息正文和发送终态。重试能力留给后续 Command 层。 */
-const UserMessage = memo(function UserMessage({ message }: MessageProps) {
+const UserMessage = memo(function UserMessageView({ message }: MessageProps) {
   const statusText = getUserMessageStatus(message);
   const isError = message.status === 'failed';
 
@@ -76,121 +66,55 @@ function getAssistantStatus(message: MessageState): string | null {
   }
 }
 
-/** Assistant 正文及其关联 Run 的公开过程。 */
-const AssistantMessage = memo(function AssistantMessage({ message, onOpenSource }: MessageProps & {
-  onOpenSource: (source: KnowledgeSource) => void;
-}) {
+
+const AssistantMessage = memo(function AssistantMessageView({ message }: MessageProps) {
+  const streaming = message.status === 'streaming';
   const statusText = getAssistantStatus(message);
-  const isStreaming = message.status === 'streaming';
-  const hasProcess = useIMStore((state) => Boolean(
-    message.runId && state.detailsByThread[message.threadId]?.blocks.some(
-      (block) => block.runId === message.runId,
-    ),
-  ));
-  const isWaitingForContent = isStreaming && !message.content && !hasProcess;
-  const isError = message.status === 'failed';
-
-  return (
-    <article
-      className='chat-message-row chat-message-row-assistant'
-      data-status={message.status}
-      aria-busy={isStreaming}
-    >
-      <div className='chat-assistant-content'>
-        {message.contextTruncated ? (
-          <p className='chat-message-status' role='status'>
-            为继续处理任务，已舍弃部分较早上下文；原始聊天记录仍保留。
-          </p>
-        ) : null}
-        {message.runId ? (
-          <AgentRunTrace
-            threadId={message.threadId}
-            runId={message.runId}
-            hideThinkingIndicator={isStreaming}
-            content={message.content}
-            streaming={isStreaming}
-            onOpenSource={onOpenSource}
-          />
-        ) : null}
-
-        {isWaitingForContent ? (
-          <p className='chat-assistant-thinking'>
-            <ThinkingIndicator />
-          </p>
-        ) : null}
-
-        {!message.runId && message.content ? (
-          <div className='chat-message-text'><StreamingMarkdown content={message.content} streaming={isStreaming} /></div>
-        ) : null}
-
-        {statusText ? (
-          <span
-            className={isError ? 'chat-message-status is-error' : 'chat-message-status'}
-            role={isError ? 'alert' : undefined}
-          >
-            {statusText}
-          </span>
-        ) : null}
-      </div>
-    </article>
-  );
-});
-
-/** 正式 AI 消息出现前的过程区域，也保留没有正文的历史运行结果。 */
-const PendingAssistantMessage = memo(function PendingAssistantMessage({ threadId, runId, onOpenSource }: {
-  threadId: ThreadId;
-  runId: RunId | null;
-  onOpenSource: (source: KnowledgeSource) => void;
-}) {
-  return (
-    <article className='chat-message-row chat-message-row-assistant' aria-live='polite'>
-      <div className='chat-assistant-content'>
-        {runId === null ? (
-          <p className='chat-assistant-thinking'>
-            <ThinkingIndicator />
-          </p>
-        ) : (
-          <AgentRunTrace threadId={threadId} runId={runId} onOpenSource={onOpenSource} />
-        )}
-      </div>
-    </article>
-  );
-});
-
-/** 当前 Thread 的消息列表；Thinking、Tool 和 HITL 由各消息关联的 Run 展示。 */
-export function ChatMessageList({ threadId, onOpenSource }: ChatMessageListProps) {
-  const messages = useIMStore(
-    (state) => state.detailsByThread[threadId]?.messages ?? EMPTY_MESSAGES,
-  );
-  const runs = useIMStore((state) => state.detailsByThread[threadId]?.runs ?? EMPTY_RUNS);
-  const blocks = useIMStore((state) => state.detailsByThread[threadId]?.blocks ?? EMPTY_BLOCKS);
-
-  if (messages.length === 0) {
-    return (
-      <div className='chat-message-empty'>
-        <span>等待第一条消息</span>
-        <p>新对话的首条消息会在这里自动出现。</p>
-      </div>
-    );
-  }
-
-  const placeholders = getAssistantPlaceholders(messages, runs, blocks);
-
-  return (
-    <div className='chat-message-list' role='log' aria-label='会话消息'>
-      {messages.map((message) => {
-        const runId = placeholders.get(message.id);
-        return message.role === 'user' ? (
-          <Fragment key={message.id}>
-            <UserMessage message={message} />
-            {runId !== undefined ? (
-              <PendingAssistantMessage threadId={threadId} runId={runId} onOpenSource={onOpenSource} />
-            ) : null}
-          </Fragment>
-        ) : (
-          <AssistantMessage key={message.id} message={message} onOpenSource={onOpenSource} />
-        );
-      })}
+  const parts = message.parts;
+  const hasVisibleContent = parts === null ? Boolean(message.content) :
+    parts.some((part) => part.type === 'text' ? Boolean(part.text) : part.block.tree !== null);
+  return <article className='chat-message-row chat-message-row-assistant' data-status={message.status} aria-busy={streaming}>
+    <div className='chat-assistant-content'>
+      {message.contextTruncated && <p className='chat-message-status' role='status'>
+        为继续处理任务，已舍弃部分较早上下文；原始聊天记录仍保留。
+      </p>}
+      {parts === null ? (message.content && <div className='chat-message-text'>
+        <StreamingMarkdown content={message.content} streaming={streaming} />
+      </div>) : parts.map((part, index) => part.type === 'text' ? (
+        <div className='chat-message-text' key={`text-${index}`}>
+          <StreamingMarkdown content={part.text} streaming={streaming && index === parts.length - 1} />
+        </div>
+      ) : <UIBlockView key={`ui-${part.id}`} block={part.block} threadId={message.threadId} messageId={message.id} />)}
+      {streaming && !hasVisibleContent && <p className='chat-assistant-thinking'><ThinkingIndicator /></p>}
+      {message.contentWarnings?.map((warning, index) => <p key={index} className='chat-message-status' role='status'>{warning.message}</p>)}
+      {statusText && <span className={message.status === 'failed' ? 'chat-message-status is-error' : 'chat-message-status'}
+        role={message.status === 'failed' ? 'alert' : undefined}>{statusText}</span>}
     </div>
-  );
+  </article>;
+});
+
+// 仅展示消息正文；Agent 过程继续由 IM 接收并保存，留给独立区域使用。
+export function ChatMessageList({ threadId }: { threadId: ThreadId }) {
+  const messages = useIMStore((state) => state.detailsByThread[threadId]?.messages ?? EMPTY_MESSAGES);
+  const runs = useIMStore((state) => state.detailsByThread[threadId]?.runs ?? EMPTY_RUNS);
+  if (!messages.length) return <div className='chat-message-empty'><span>等待第一条消息</span><p>新对话的首条消息会在这里自动出现。</p></div>;
+  const outputIds = new Set(messages.filter((message) => message.role === 'assistant').map((message) => message.id));
+  return <div className='chat-message-list' role='log' aria-label='会话消息'>
+    {messages.map((message, index) => {
+      if (message.role === 'assistant') return <AssistantMessage key={message.id} message={message} />;
+      const run = runs.find((item) => item.inputMessageId === message.id);
+      const waiting = run ? !outputIds.has(run.outputMessageId) && isRunActive(run.status) :
+        index === messages.length - 1 && (message.status === 'sending' || message.status === 'completed');
+      const error = run && !outputIds.has(run.outputMessageId) && (run.status === 'failed' || run.status === 'cancelled') ?
+        run.error?.message ?? (run.status === 'cancelled' ? '已停止生成' : '回答生成失败') : null;
+      return <Fragment key={message.id}>
+        <UserMessage message={message} />
+        {(waiting || error) && <article className='chat-message-row chat-message-row-assistant' aria-live='polite'>
+          <div className='chat-assistant-content'>{waiting ?
+            <p className='chat-assistant-thinking'><ThinkingIndicator /></p> :
+            <p className='chat-message-status'>{error}</p>}</div>
+        </article>}
+      </Fragment>;
+    })}
+  </div>;
 }

@@ -4,9 +4,11 @@ import { useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } f
 import { getApiError } from '@/api/errors';
 import { compactThreadContext } from '@/api/im';
 import { getIMService } from '@/service/im';
-import type { MessageId, ModelId, ProtocolError, RunId, ThreadId } from '@/service/im/types';
+import type { RunId, ThreadId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
+
+import { useChatSubmission } from '../model/ChatSubmission';
 
 import { ContextUsageNotice } from './ContextUsageNotice';
 import { usePromptPolish } from '../model/usePromptPolish';
@@ -42,8 +44,8 @@ export function Composer({ threadId }: ComposerProps) {
   useLayoutEffect(() => {
     if (textareaRef.current) resizeComposerTextarea(textareaRef.current, { minHeight: TEXTAREA_MIN_HEIGHT, maxHeight: TEXTAREA_MAX_HEIGHT });
   }, [prompt]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedModelId, setSelectedModelId] = useState<ModelId | null>(null);
+  const submission = useChatSubmission();
+  const { isSubmitting, selectedModelId, setSelectedModelId } = submission;
   const [cancelRequestedRunId, setCancelRequestedRunId] = useState<RunId | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isCompacting, setIsCompacting] = useState(false);
@@ -60,7 +62,6 @@ export function Composer({ threadId }: ComposerProps) {
   // 草稿和模型沿用，只有与旧会话请求有关的临时状态需要重置。
   if (scope.threadId !== threadId || scope.sessionVersion !== sessionVersion) {
     setScope({ threadId, sessionVersion });
-    setIsSubmitting(false);
     setCancelRequestedRunId(null);
     setSubmitError(null);
     setIsCompacting(false);
@@ -90,12 +91,14 @@ export function Composer({ threadId }: ComposerProps) {
   const isCancelling = activeRunId !== null && cancelRequestedRunId === activeRunId;
   const canSubmit =
     user !== null && isThreadReady && isConnected && normalizedPrompt.length > 0 &&
-    !isThreadBusy && !isSubmitting && !isCompacting && !polish.isPolishing;
+    submission.canSend && !isCompacting && !polish.isPolishing;
 
   async function handleCompact() {
     const view = viewRef.current;
     if (!isCurrentView(view) || polish.isPending() || compactionController.current || isCompacting || isSubmitting || !isThreadReady
       || selectIsChatBusy(useIMStore.getState(), threadId)) return;
+    const release = submission.beginPreparation();
+    if (!release) return;
     const controller = new AbortController();
     compactionController.current = controller;
     setIsCompacting(true);
@@ -112,6 +115,7 @@ export function Composer({ threadId }: ComposerProps) {
       if (!isCurrentView(view) || controller.signal.aborted) return;
       setCompactionNotice(getApiError(error)?.message ?? '压缩未完成，请稍后重试');
     } finally {
+      release();
       if (isCurrentView(view)) {
         setIsCompacting(false);
         compactionController.current = null;
@@ -129,83 +133,33 @@ export function Composer({ threadId }: ComposerProps) {
     setSubmitError(null);
   }
 
-  // 保持发送前校验、乐观更新和 ACK 处理在同一条流程，便于核对状态顺序。
-  // eslint-disable-next-line complexity
+  async function handlePolish() {
+    const release = submission.beginPreparation();
+    if (!release) return;
+    try { await polish.polish(); } finally { release(); }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     const view = viewRef.current;
-    const store = useIMStore.getState();
-    if (
-      !canSubmit || polish.isPending() || !isCurrentView(view) ||
-      store.connection.status !== 'connected' ||
-      store.detailLoadStateByThread[threadId]?.status !== 'ready' ||
-      selectIsChatBusy(store, threadId)
-    ) return;
-
-    setIsSubmitting(true);
+    if (!canSubmit || polish.isPending() || !isCurrentView(view)) return;
+    const pending = submission.send(normalizedPrompt);
+    if (!pending) return;
     setSubmitError(null);
-    let messageId: MessageId | null = null;
-
-    function handleFailure(error: ProtocolError) {
-      if (useAuthStore.getState().sessionVersion !== sessionVersion) return;
-
-      if (messageId !== null) {
-        const currentStore = useIMStore.getState();
-        const message = currentStore.detailsByThread[threadId]?.messages.find(
-          (item) => item.id === messageId,
-        );
-        // 已确认或已删除的消息，不受迟到的 ACK 错误影响。
-        if (message?.status !== 'sending') return;
-        currentStore.failSendingMessage(threadId, messageId, error);
-      }
-
-      if (!isCurrentView(view)) return;
-      setPrompt((current) => (current.length === 0 ? normalizedPrompt : current));
-      setSubmitError(error.message);
-      window.requestAnimationFrame(() => {
-        if (isCurrentView(view) && textareaRef.current) {
-          resizeComposerTextarea(textareaRef.current, {
-            minHeight: TEXTAREA_MIN_HEIGHT,
-            maxHeight: TEXTAREA_MAX_HEIGHT,
-          });
-        }
-      });
+    setPrompt('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = `${TEXTAREA_MIN_HEIGHT}px`;
+      textareaRef.current.style.overflowY = 'hidden';
     }
-
     try {
-      /** ACK 只确认服务端接收；消息和 Run 最终仍由 Envelope 写入 Store。 */
-      const dispatch = getIMService().sendMessage({
-        threadId,
-        content: normalizedPrompt,
-        modelId: selectedModelId ?? undefined,
-      });
-      messageId = dispatch.command.messageId;
-      useIMStore.getState().addSendingMessage(threadId, messageId, normalizedPrompt);
-
-      setPrompt('');
-      if (textareaRef.current) {
-        textareaRef.current.style.height = `${TEXTAREA_MIN_HEIGHT}px`;
-        textareaRef.current.style.overflowY = 'hidden';
-      }
-
-      const ack = await dispatch.ack;
-
-      if (!ack.ok) {
-        handleFailure(ack.error);
-      } else if (isCurrentView(view)) {
-        polish.clear();
-      }
+      await pending;
+      if (isCurrentView(view)) polish.clear();
     } catch (error) {
-      handleFailure({
-        code: 'CLIENT_SEND_FAILED',
-        message: error instanceof Error ? error.message : '消息发送失败，请稍后重试',
-      });
+      if (!isCurrentView(view)) return;
+      setPrompt((current) => current.length === 0 ? normalizedPrompt : current);
+      setSubmitError(error instanceof Error ? error.message : '消息发送失败，请稍后重试');
     } finally {
-      if (isCurrentView(view)) {
-        setIsSubmitting(false);
-        textareaRef.current?.focus({ preventScroll: true });
-      }
+      if (isCurrentView(view)) textareaRef.current?.focus({ preventScroll: true });
     }
   }
 
@@ -304,12 +258,12 @@ export function Composer({ threadId }: ComposerProps) {
         <div className='chat-detail-composer-toolbar'>
           <div className='chat-detail-composer-actions'>
             <MobileComposerTools
-              polish={{ revision: polish.revision, notice: polish.notice, onToggle: polish.toggle, busy: polish.isPolishing, disabled: !user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting, onClick: () => { void polish.polish(); } }}
+              polish={{ revision: polish.revision, notice: polish.notice, onToggle: polish.toggle, busy: polish.isPolishing, disabled: !user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting, onClick: () => { void handlePolish(); } }}
               context={{ disabled: !user || !isThreadReady, onClick: () => setShowContextUsage((value) => !value) }}
               compression={{ disabled: !user || !isThreadReady || isThreadBusy || isSubmitting || isCompacting || polish.isPolishing, busy: isCompacting, onClick: () => { void handleCompact(); } }}
             />
             <div className='composer-desktop-tools'>
-            <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting} onClick={() => { void polish.polish(); }} />
+            <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting} onClick={() => { void handlePolish(); }} />
             <ChatTooltip label='查看上下文余量'>
             <button
               className='chat-detail-tool-button'

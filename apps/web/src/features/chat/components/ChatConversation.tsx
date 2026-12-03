@@ -19,7 +19,7 @@ const BOTTOM_THRESHOLD_PX = 96;
  * 对话滚动视口。
  * 用户停留在底部时自动跟随流式内容；主动向上阅读历史后不强制抢回滚动位置。
  */
-export function ChatConversation({ threadId, onOpenSource }: ChatConversationProps) {
+export function ChatConversation({ threadId }: ChatConversationProps) {
   const viewportRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const followsBottomRef = useRef(true);
@@ -94,7 +94,7 @@ export function ChatConversation({ threadId, onOpenSource }: ChatConversationPro
         onScroll={handleScroll}
       >
         <div ref={contentRef}>
-          <ChatMessageList threadId={threadId} onOpenSource={onOpenSource} />
+          <ChatMessageList threadId={threadId} />
         </div>
       </section>
 

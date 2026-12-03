@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Navigate, useParams } from 'react-router-dom';
 
 import { routePaths } from '@/app/routePaths';
+import { ChatSubmissionProvider } from '@/features/chat/model/ChatSubmission';
 import { ChatConversation } from '@/features/chat/components/ChatConversation';
 import { Composer } from '@/features/chat/components/Composer';
 import { KnowledgeSourcePanel } from '@/features/chat/components/agent/KnowledgeSourcePanel';
@@ -121,6 +122,7 @@ export function ChatDetail() {
   }
 
   return (
+    <ChatSubmissionProvider threadId={threadId}>
     <section className={selectedSource?.threadId === threadId ? 'chat-detail-page has-source' : 'chat-detail-page'}>
       {snapshotError ? (
         <div className='chat-detail-alert' role='alert'>
@@ -148,6 +150,7 @@ export function ChatDetail() {
         }}
       />}
     </section>
+    </ChatSubmissionProvider>
   );
 }
 
