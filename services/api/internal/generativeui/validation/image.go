@@ -1,12 +1,38 @@
-package types
+package validation
 
 import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/Infinitefft/Eterion/services/api/internal/generativeui/types"
 )
 
-func validateImageItem(image ImageItem) error {
+func validateImage(properties *types.ImageProperties, state map[string]any, label string) error {
+	if err := validateImageItem(types.ImageItem{
+		URL:   properties.URL,
+		Label: label,
+		Alt:   properties.Alt,
+	}); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateImageGallery(properties *types.ImageGalleryProperties, state map[string]any, label string) error {
+	if len(properties.Images) == 0 || len(properties.Images) > 200 {
+		return fmt.Errorf("imageGallery must contain 1 to 200 images")
+	}
+
+	for _, image := range properties.Images {
+		if err := validateImageItem(image); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateImageItem(image types.ImageItem) error {
 	if strings.TrimSpace(image.Label) == "" || strings.TrimSpace(image.Alt) == "" {
 		return fmt.Errorf("image label and alt are required")
 	}

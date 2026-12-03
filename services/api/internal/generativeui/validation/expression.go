@@ -1,12 +1,14 @@
-package types
+package validation
 
 import (
 	"fmt"
 	"math"
+
+	"github.com/Infinitefft/Eterion/services/api/internal/generativeui/types"
 )
 
 func validateMathExpression(
-	expression *MathExpression,
+	expression *types.MathExpression,
 	state map[string]any,
 	depth int,
 	count *int,
