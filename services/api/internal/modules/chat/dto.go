@@ -1,7 +1,10 @@
 // Defines REST DTOs and the camelCase ThreadSnapshot consumed by the web store.
 package chat
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type CreateChatRequest struct {
 	Title string `json:"title"`
@@ -28,16 +31,17 @@ type SnapshotThread struct {
 }
 
 type SnapshotMessage struct {
-	ID          string         `json:"id"`
-	ThreadID    string         `json:"threadId"`
-	RunID       *string        `json:"runId"`
-	Role        MessageRole    `json:"role"`
-	Format      TextFormat     `json:"format"`
-	Content     string         `json:"content"`
-	Status      MessageStatus  `json:"status"`
-	CreatedAt   int64          `json:"createdAt"`
-	CompletedAt *int64         `json:"completedAt"`
-	Error       *ProtocolError `json:"error"`
+	Parts       json.RawMessage `json:"parts"`
+	ID          string          `json:"id"`
+	ThreadID    string          `json:"threadId"`
+	RunID       *string         `json:"runId"`
+	Role        MessageRole     `json:"role"`
+	Format      TextFormat      `json:"format"`
+	Content     string          `json:"content"`
+	Status      MessageStatus   `json:"status"`
+	CreatedAt   int64           `json:"createdAt"`
+	CompletedAt *int64          `json:"completedAt"`
+	Error       *ProtocolError  `json:"error"`
 }
 
 type SnapshotRun struct {

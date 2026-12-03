@@ -2,7 +2,11 @@
 // active connection owned by the authenticated user.
 package chat
 
-import "time"
+import (
+	"time"
+
+	"github.com/Infinitefft/Eterion/services/api/internal/generativeui"
+)
 
 type Publisher struct {
 	hub *Hub
@@ -70,16 +74,16 @@ func (p *Publisher) MessageStarted(run Run, message Message, seq int64) {
 		Type: EventMessageStarted, ThreadID: run.ChatID.String(), SeqID: seq,
 		Timestamp: p.now().UnixMilli(), RunID: run.ID.String(), MessageID: message.ID.String(),
 		Payload: MessageStartedPayload{
-			Role: MessageRoleAssistant, Format: message.ContentFormat, CreatedAt: message.CreatedAt.UnixMilli(),
+			Role: MessageRoleAssistant, Format: message.ContentFormat, Parts: message.Parts, CreatedAt: message.CreatedAt.UnixMilli(),
 		},
 	})
 }
 
-func (p *Publisher) MessageDelta(run Run, seq int64, delta string) {
+func (p *Publisher) MessageContent(run Run, seq int64, content generativeui.ContentEvent) {
 	p.publish(run.UserID.String(), ThreadEvent{
-		Type: EventMessageDelta, ThreadID: run.ChatID.String(), SeqID: seq,
+		Type: EventMessageContent, ThreadID: run.ChatID.String(), SeqID: seq,
 		Timestamp: p.now().UnixMilli(), RunID: run.ID.String(), MessageID: run.OutputMessageID.String(),
-		Payload: MessageDeltaPayload{Delta: delta},
+		Payload: content,
 	})
 }
 
@@ -93,7 +97,7 @@ func (p *Publisher) MessageCompleted(run Run, message Message, seq int64, eventE
 		Timestamp: p.now().UnixMilli(), RunID: run.ID.String(), MessageID: message.ID.String(),
 		Payload: MessageCompletedPayload{
 			ContextTruncated: message.ContextTruncated,
-			Role:             message.Role, Content: message.Content, Format: message.ContentFormat,
+			Role:             message.Role, Content: message.Content, Parts: message.Parts, Format: message.ContentFormat,
 			Status: message.Status, CreatedAt: message.CreatedAt.UnixMilli(),
 			CompletedAt: completedAt.UnixMilli(), Error: eventError,
 		},

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -153,8 +154,8 @@ func TestPostgresSnapshotUsesOneCommittedView(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("snapshot did not reach its first SELECT")
 	}
-	afterSequence, err := repository.AppendDelta(ctx, record.Run.ID,
-		record.Run.OutputMessageID, "committed while reading", now.Add(time.Millisecond))
+	afterSequence, err := repository.AppendContent(ctx, record.Run.ID,
+		record.Run.OutputMessageID, "committed while reading", json.RawMessage(`[{"type":"text","text":"committed while reading"}]`), 1, now.Add(time.Millisecond))
 	close(continueRead)
 	if err != nil {
 		t.Fatal(err)

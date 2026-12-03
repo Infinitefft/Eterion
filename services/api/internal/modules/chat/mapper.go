@@ -38,7 +38,7 @@ func snapshotMessage(message Message, messageError *ProtocolError) SnapshotMessa
 	}
 	return SnapshotMessage{
 		ID: message.ID.String(), ThreadID: message.ChatID.String(), RunID: runID,
-		Role: message.Role, Format: format, Content: message.Content, Status: message.Status,
+		Role: message.Role, Format: format, Content: message.Content, Parts: message.Parts, Status: message.Status,
 		CreatedAt: message.CreatedAt.UnixMilli(), CompletedAt: timeMillisPointer(message.CompletedAt),
 		Error: messageError,
 	}

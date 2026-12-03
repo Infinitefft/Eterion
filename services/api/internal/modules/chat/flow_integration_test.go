@@ -59,15 +59,16 @@ type integrationSnapshot struct {
 }
 
 type integrationChat struct {
-	t         *testing.T
-	db        *gorm.DB
-	userID    uuid.UUID
-	server    *httptest.Server
-	socket    *websocket.Conn
-	requests  chan integrationAgentRequest
-	cancelled chan string
-	frames    []integrationFrame
-	sequences map[string]int64
+	t           *testing.T
+	db          *gorm.DB
+	userID      uuid.UUID
+	server      *httptest.Server
+	socket      *websocket.Conn
+	requests    chan integrationAgentRequest
+	cancelled   chan string
+	frames      []integrationFrame
+	sequences   map[string]int64
+	contentGate chan struct{}
 }
 
 func newIntegrationChat(t *testing.T) *integrationChat {
@@ -76,7 +77,7 @@ func newIntegrationChat(t *testing.T) *integrationChat {
 	h := &integrationChat{
 		t: t, db: db, userID: userID,
 		requests: make(chan integrationAgentRequest, 8), cancelled: make(chan string, 8),
-		sequences: make(map[string]int64),
+		sequences: make(map[string]int64), contentGate: make(chan struct{}),
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(h.serveAgent))
 	t.Cleanup(upstream.Close)
@@ -208,6 +209,10 @@ func (h *integrationChat) serveAgent(w http.ResponseWriter, r *http.Request) {
 	emit("run.started", map[string]any{"modelId": input.ModelID})
 	emit("content.started", map[string]any{"format": "markdown"})
 	question := input.Messages[len(input.Messages)-1].Content
+	if strings.HasPrefix(question, "ui-") {
+		h.serveContentFixture(r, input, question, emit)
+		return
+	}
 	if question == "thinking-flow" {
 		emit("content.delta", map[string]any{"delta": "中😀"})
 		emit("thinking.delta", map[string]any{"delta": "first"})
@@ -391,7 +396,7 @@ func (h *integrationChat) checkTerminal(ack integrationFrame, status RunStatus, 
 			}
 			completed = frame
 		}
-		if frame.RunID == ack.RunID && (frame.Type == string(EventMessageDelta) || frame.Type == string(EventMessageStarted)) && frame.MessageID != ack.OutputMessageID {
+		if frame.RunID == ack.RunID && (frame.Type == string(EventMessageContent) || frame.Type == string(EventMessageStarted)) && frame.MessageID != ack.OutputMessageID {
 			h.t.Fatal("streaming message ID differs from ACK outputMessageId")
 		}
 		if frame.RunID == ack.RunID && frame.Type == string(EventRunStatus) &&
@@ -420,6 +425,7 @@ func (h *integrationChat) checkTerminal(ack integrationFrame, status RunStatus, 
 	for _, message := range snapshot.Messages {
 		if message.ID == ack.OutputMessageID {
 			found = true
+			assertPartsJSON(h.t, message.Parts, finalMessage.Parts)
 			if message.Status != messageStatus || message.Content != content || message.RunID == nil || *message.RunID != ack.RunID || !reflect.DeepEqual(message.Error, finalMessage.Error) {
 				h.t.Fatalf("snapshot message differs from WS completion: %+v", message)
 			}
@@ -454,6 +460,7 @@ func (h *integrationChat) checkTerminal(ack integrationFrame, status RunStatus, 
 		savedRun.InputMessageID.String() != ack.InputMessageID || savedRun.OutputMessageID.String() != ack.OutputMessageID {
 		h.t.Fatalf("DB terminal state differs: message=%+v run=%+v", savedMessage, savedRun)
 	}
+	assertPartsJSON(h.t, savedMessage.Parts, finalMessage.Parts)
 	return snapshot
 }
 
@@ -520,7 +527,7 @@ func TestPostgresIMFailureAndCancellation(t *testing.T) {
 			ack := h.submit(CommandThreadStart, uuid.NewString(), scenario.question)
 			if scenario.status == RunStatusCancelled {
 				h.readUntil(func(frame integrationFrame) bool {
-					return frame.Type == string(EventMessageDelta) && frame.RunID == ack.RunID
+					return frame.Type == string(EventMessageContent) && frame.RunID == ack.RunID
 				})
 				h.command(ClientCommand{Type: CommandRunCancel, RequestID: uuid.NewString(), ThreadID: ack.ThreadID, RunID: ack.RunID})
 				select {

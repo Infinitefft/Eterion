@@ -1,4 +1,5 @@
-// Defines the camelCase WebSocket contract owned by apps/web/src/service/im/protocol.ts.
+// Defines the server's camelCase WebSocket contract; the structured-content
+// event is consumed by the frontend in the later rendering integration step.
 package chat
 
 import "encoding/json"
@@ -20,7 +21,7 @@ const (
 	EventThinkingDelta        EventType = "thinking.delta"
 	EventThinkingCompleted    EventType = "thinking.completed"
 	EventMessageStarted       EventType = "message.started"
-	EventMessageDelta         EventType = "message.delta"
+	EventMessageContent       EventType = "message.content"
 	EventMessageCompleted     EventType = "message.completed"
 	EventToolStarted          EventType = "tool.started"
 	EventToolCompleted        EventType = "tool.completed"
@@ -114,24 +115,22 @@ type ThinkingCompletedPayload struct {
 }
 
 type MessageStartedPayload struct {
-	Role      MessageRole `json:"role"`
-	Format    TextFormat  `json:"format"`
-	CreatedAt int64       `json:"createdAt"`
-}
-
-type MessageDeltaPayload struct {
-	Delta string `json:"delta"`
+	Parts     json.RawMessage `json:"parts"`
+	Role      MessageRole     `json:"role"`
+	Format    TextFormat      `json:"format"`
+	CreatedAt int64           `json:"createdAt"`
 }
 
 type MessageCompletedPayload struct {
-	ContextTruncated bool           `json:"contextTruncated,omitempty"`
-	Role             MessageRole    `json:"role"`
-	Content          string         `json:"content"`
-	Format           TextFormat     `json:"format"`
-	Status           MessageStatus  `json:"status"`
-	CreatedAt        int64          `json:"createdAt"`
-	CompletedAt      int64          `json:"completedAt"`
-	Error            *ProtocolError `json:"error"`
+	Parts            json.RawMessage `json:"parts"`
+	ContextTruncated bool            `json:"contextTruncated,omitempty"`
+	Role             MessageRole     `json:"role"`
+	Content          string          `json:"content"`
+	Format           TextFormat      `json:"format"`
+	Status           MessageStatus   `json:"status"`
+	CreatedAt        int64           `json:"createdAt"`
+	CompletedAt      int64           `json:"completedAt"`
+	Error            *ProtocolError  `json:"error"`
 }
 
 type ToolStartedPayload struct {

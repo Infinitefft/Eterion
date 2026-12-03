@@ -124,11 +124,13 @@ type Repository interface {
 		format TextFormat,
 		now time.Time,
 	) (int64, error)
-	AppendDelta(
+	AppendContent(
 		ctx context.Context,
 		runID uuid.UUID,
 		messageID uuid.UUID,
 		delta string,
+		parts json.RawMessage,
+		eventCount int,
 		now time.Time,
 	) (int64, error)
 	CompleteRun(
@@ -136,6 +138,7 @@ type Repository interface {
 		runID uuid.UUID,
 		messageID uuid.UUID,
 		fullText string,
+		parts json.RawMessage,
 		format TextFormat,
 		agentContext json.RawMessage,
 		now time.Time,
@@ -668,6 +671,7 @@ func (r *GormRepository) StartMessage(
 			Updates(map[string]any{
 				"status":         MessageStatusStreaming,
 				"content_format": format,
+				"parts":          json.RawMessage(`[]`),
 				"updated_at":     now,
 			})
 		if result.Error != nil {
@@ -683,11 +687,13 @@ func (r *GormRepository) StartMessage(
 	return seq, err
 }
 
-func (r *GormRepository) AppendDelta(
+func (r *GormRepository) AppendContent(
 	ctx context.Context,
 	runID uuid.UUID,
 	messageID uuid.UUID,
 	delta string,
+	parts json.RawMessage,
+	eventCount int,
 	now time.Time,
 ) (int64, error) {
 	var seq int64
@@ -704,6 +710,7 @@ func (r *GormRepository) AppendDelta(
 			Where("id = ? AND run_id = ?", messageID, runID).
 			Updates(map[string]any{
 				"content":    gorm.Expr("content || ?", delta),
+				"parts":      parts,
 				"status":     MessageStatusStreaming,
 				"updated_at": now,
 			})
@@ -714,7 +721,10 @@ func (r *GormRepository) AppendDelta(
 			return errors.New("assistant message not found")
 		}
 
-		first, _, err := reserveThreadSeq(tx, run.ChatID, 1)
+		if eventCount == 0 {
+			return nil
+		}
+		first, _, err := reserveThreadSeq(tx, run.ChatID, int64(eventCount))
 		seq = first
 		return err
 	})
@@ -726,6 +736,7 @@ func (r *GormRepository) CompleteRun(
 	runID uuid.UUID,
 	messageID uuid.UUID,
 	fullText string,
+	parts json.RawMessage,
 	format TextFormat,
 	agentContext json.RawMessage,
 	now time.Time,
@@ -745,6 +756,7 @@ func (r *GormRepository) CompleteRun(
 			Where("id = ? AND run_id = ?", messageID, runID).
 			Updates(map[string]any{
 				"content":        fullText,
+				"parts":          parts,
 				"agent_context":  agentContext,
 				"content_format": format,
 				"status":         MessageStatusCompleted,

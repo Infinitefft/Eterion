@@ -56,7 +56,7 @@ func TestPostgresMessagePartsStorage(t *testing.T) {
 		if message.ID == record.Run.OutputMessageID {
 			assertPartsJSON(t, message.Parts, parts)
 			found = true
-			// DTO changes belong to the later WS/snapshot integration step.
+			// Public snapshots now expose the same committed parts as repository reads.
 			encoded, err := json.Marshal(snapshotMessage(message, nil))
 			if err != nil {
 				t.Fatal(err)
@@ -65,9 +65,7 @@ func TestPostgresMessagePartsStorage(t *testing.T) {
 			if err := json.Unmarshal(encoded, &fields); err != nil {
 				t.Fatal(err)
 			}
-			if _, exists := fields["parts"]; exists {
-				t.Fatal("public snapshot contract changed prematurely")
-			}
+			assertPartsJSON(t, fields["parts"], parts)
 		}
 	}
 	if !found {

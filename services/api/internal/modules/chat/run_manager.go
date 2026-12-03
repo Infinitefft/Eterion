@@ -12,6 +12,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/Infinitefft/Eterion/services/api/internal/agent"
+	"github.com/Infinitefft/Eterion/services/api/internal/generativeui"
 	"github.com/google/uuid"
 )
 
@@ -41,8 +42,8 @@ type RunRepository interface {
 	ReserveSubmitEvents(ctx context.Context, runID uuid.UUID) ([3]int64, error)
 	TransitionRun(ctx context.Context, runID uuid.UUID, allowed []RunStatus, next RunStatus, now time.Time) (RunStatus, int64, error)
 	StartMessage(ctx context.Context, runID, messageID uuid.UUID, format TextFormat, now time.Time) (int64, error)
-	AppendDelta(ctx context.Context, runID, messageID uuid.UUID, delta string, now time.Time) (int64, error)
-	CompleteRun(ctx context.Context, runID, messageID uuid.UUID, fullText string, format TextFormat, agentContext json.RawMessage, now time.Time) (int64, int64, error)
+	AppendContent(ctx context.Context, runID, messageID uuid.UUID, delta string, parts json.RawMessage, eventCount int, now time.Time) (int64, error)
+	CompleteRun(ctx context.Context, runID, messageID uuid.UUID, fullText string, parts json.RawMessage, format TextFormat, agentContext json.RawMessage, now time.Time) (int64, int64, error)
 	EndRun(ctx context.Context, runID, messageID uuid.UUID, status RunStatus, code, message string, retryable bool, now time.Time) (EndRunResult, error)
 	SaveThinking(ctx context.Context, runID uuid.UUID, blockID, content, status string, contentOffset *int, now time.Time) (int64, error)
 	SaveTool(ctx context.Context, runID uuid.UUID, blockID, status string, data toolBlockData, now time.Time) (int64, error)
@@ -173,6 +174,8 @@ func (m *RunManager) execute(ctx context.Context, initialRun Run, historyToken s
 		thinkingContent string
 		thinkingOffset  *int
 	)
+	contentStream := generativeui.NewContentStream()
+	var finalParts json.RawMessage
 	tools := make(map[string]toolBlockData)
 	var resume *agent.ResumeInput
 	paused := false
@@ -254,6 +257,7 @@ func (m *RunManager) execute(ctx context.Context, initialRun Run, historyToken s
 				return err
 			}
 			contentStarted, contentFormat = true, format
+			output.Parts = json.RawMessage(`[]`)
 			output.Status, output.ContentFormat, output.UpdatedAt = MessageStatusStreaming, format, now
 			m.publisher.MessageStarted(*run, *output, seq)
 			return nil
@@ -265,20 +269,23 @@ func (m *RunManager) execute(ctx context.Context, initialRun Run, historyToken s
 			if event.Delta == "" {
 				return nil
 			}
-			now := m.now()
-			seq, err := m.repository.AppendDelta(ctx, run.ID, run.OutputMessageID, event.Delta, now)
-			if err != nil {
+			if err := m.appendContent(ctx, run, output, contentStream, event.Delta); err != nil {
 				return err
 			}
-			fullText += event.Delta
-			output.Content += event.Delta
-			output.UpdatedAt = now
-			m.publisher.MessageDelta(*run, seq, event.Delta)
+			fullText = output.Content
 			return nil
 
 		case agent.EventContentCompleted:
 			if !contentStarted || contentTerminal {
 				return errors.New("agent returned content.completed out of order")
+			}
+			finalParts = output.Parts
+			if MessageStatus(event.Status) == MessageStatusCompleted {
+				parts, err := m.finishContent(ctx, run, output, contentStream, event.Content)
+				if err != nil {
+					return err
+				}
+				finalParts = parts
 			}
 			contentTerminal = true
 			fullText, contentFormat = event.Content, TextFormat(event.Format)
@@ -387,12 +394,12 @@ func (m *RunManager) execute(ctx context.Context, initialRun Run, historyToken s
 			}
 			now := m.now()
 			messageSeq, statusSeq, err := m.repository.CompleteRun(
-				ctx, run.ID, run.OutputMessageID, fullText, contentFormat, event.AgentContext, now,
+				ctx, run.ID, run.OutputMessageID, fullText, finalParts, contentFormat, event.AgentContext, now,
 			)
 			if err != nil {
 				return err
 			}
-			output.Content, output.ContentFormat, output.Status = fullText, contentFormat, MessageStatusCompleted
+			output.Content, output.Parts, output.ContentFormat, output.Status = fullText, finalParts, contentFormat, MessageStatusCompleted
 			output.ContextTruncated = event.ContextTruncated
 			output.UpdatedAt, output.CompletedAt = now, timePointer(now)
 			run.Status, run.UpdatedAt, run.CompletedAt = RunStatusCompleted, now, timePointer(now)
