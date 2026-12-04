@@ -19,6 +19,11 @@ export function Checkbox({
         checked={checked}
         onChange={(event) => onCheckedChange(event.currentTarget.checked)}
       />
+      <span className={styles.indicator} aria-hidden="true">
+        <svg viewBox="0 0 20 20" fill="none">
+          <path d="m5 10 3.25 3.25L15 6.5" />
+        </svg>
+      </span>
       <span className={styles.label}>{label}</span>
     </label>
   );

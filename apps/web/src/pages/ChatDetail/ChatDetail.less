@@ -1,4 +1,5 @@
 .chat-detail-page {
+  --chat-content-width: 800px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -81,7 +82,7 @@
   gap: 12px;
   align-items: center;
   justify-content: space-between;
-  width: min(880px, calc(100% - 40px));
+  width: min(var(--chat-content-width), calc(100% - 40px));
   margin: 12px auto 0;
   padding: 10px 13px;
   color: #9f2d20;
@@ -185,8 +186,8 @@
 .chat-message-list,
 .chat-message-empty {
   // 以滚动区域外层计算，避免滚动条占宽导致与输入框错位。
-  width: min(912px, calc(100cqw - 88px));
-  margin: 0 0 0 max(44px, calc((100cqw - 912px) / 2));
+  width: min(var(--chat-content-width), calc(100cqw - 88px));
+  margin: 0 0 0 max(44px, calc((100cqw - var(--chat-content-width)) / 2));
 }
 
 .chat-message-list {
@@ -980,7 +981,7 @@ button.chat-tool-heading {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  width: min(880px, calc(100% - 40px));
+  width: min(var(--chat-content-width), calc(100% - 40px));
   margin: 10px auto 0;
   padding: 4px 10px;
   color: var(--quiet);
@@ -1039,7 +1040,7 @@ button.chat-tool-heading {
 .chat-detail-composer {
   position: relative;
   z-index: 2;
-  width: min(952px, calc(100% - 48px));
+  width: min(calc(var(--chat-content-width) + 40px), calc(100% - 48px));
   margin: 10px auto max(14px, env(safe-area-inset-bottom));
   padding: 11px 12px 9px;
   background: #fff;
@@ -1279,8 +1280,8 @@ button.chat-tool-heading {
 
   .chat-message-list,
   .chat-message-empty {
-    width: min(calc(100cqw - 64px), 720px);
-    margin-left: max(32px, calc((100cqw - 720px) / 2));
+    width: min(calc(100cqw - 64px), var(--chat-content-width));
+    margin-left: max(32px, calc((100cqw - var(--chat-content-width)) / 2));
   }
 
   .chat-message-list {

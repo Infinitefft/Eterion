@@ -1,3 +1,5 @@
+import { useState, type CSSProperties } from 'react';
+
 import styles from './Slider.module.css';
 
 interface SliderProps {
@@ -17,6 +19,22 @@ export function Slider({
   value,
   onValueChange
 }: SliderProps) {
+  // 连续位置留在组件内；只有跨入另一个步长区间时才更新业务值。
+  const [selection, setSelection] = useState({ position: value, value, min, max, step });
+  let position = selection.position;
+  if (selection.value !== value || selection.min !== min || selection.max !== max || selection.step !== step) {
+    position = value;
+    setSelection({ position: value, value, min, max, step });
+  }
+  const progress = max > min ? Math.min(100, Math.max(0, (position - min) / (max - min) * 100)) : 0;
+
+  function updatePosition(next: number) {
+    const snapped = Number((min + Math.round((next - min) / step) * step).toPrecision(12));
+    const nextValue = Math.min(max, Math.max(min, snapped));
+    setSelection({ position: next, value: nextValue, min, max, step });
+    if (nextValue !== value) onValueChange(nextValue);
+  }
+
   return (
     <label className={styles.slider}>
       <span className={styles.label}>{label}</span>
@@ -24,13 +42,29 @@ export function Slider({
       <input 
         type="range" 
         className={styles.input}
+        style={{ '--slider-progress': `${progress}%` } as CSSProperties}
         min={min}
         max={max}
-        step={step}
-        value={value}
-        onChange={(event) => {
-          onValueChange(event.currentTarget.valueAsNumber);
+        step='any'
+        value={position}
+        aria-valuetext={String(value)}
+        onKeyDown={(event) => {
+          let next: number;
+          switch (event.key) {
+            case 'ArrowLeft':
+            case 'ArrowDown': next = value - step; break;
+            case 'ArrowRight':
+            case 'ArrowUp': next = value + step; break;
+            case 'PageDown': next = value - step * 10; break;
+            case 'PageUp': next = value + step * 10; break;
+            case 'Home': next = min; break;
+            case 'End': next = max; break;
+            default: return;
+          }
+          event.preventDefault();
+          updatePosition(Math.min(max, Math.max(min, next)));
         }}
+        onChange={(event) => updatePosition(event.currentTarget.valueAsNumber)}
       />
     </label>
   )
