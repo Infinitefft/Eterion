@@ -25,20 +25,50 @@
 }
 
 .control {
-  /* range 的可移动距离不包含拖动块宽度，轨道分界需跟随它的中心。 */
-  --slider-fill-position: calc(14px + (100% - 28px) * var(--slider-ratio));
+  --slider-thumb-width: 48px;
+  --slider-thumb-height: 32px;
+  --slider-thumb-radius: 16px;
+  --slider-track-height: 6px;
+  /* 轨道两端对齐滑块中心的可达范围，避免玻璃透出端点外的余量。 */
+  --slider-fill-width: calc(
+    (100% - var(--slider-thumb-width)) * var(--slider-ratio)
+  );
   position: relative;
   grid-column: 1 / -1;
   display: block;
-  height: 1.25rem;
+  height: 44px;
   min-width: 0;
 }
 
+.control::before,
+.control::after {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--slider-thumb-width) / 2);
+  height: var(--slider-track-height);
+  border-radius: 999px;
+  translate: 0 -50%;
+  pointer-events: none;
+  content: '';
+}
+
+.control::before {
+  width: calc(100% - var(--slider-thumb-width));
+  background: #e5e5e5;
+}
+
+.control::after {
+  width: var(--slider-fill-width);
+  background: #111;
+}
+
 .input {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   min-width: 0;
-  height: 1.25rem;
+  height: 44px;
   margin: 0;
   appearance: none;
   background: transparent;
@@ -46,43 +76,46 @@
 }
 
 .input::-webkit-slider-runnable-track {
-  height: 8px;
+  height: var(--slider-track-height);
   border-radius: 999px;
-  background: linear-gradient(to right, #171717 var(--slider-fill-position), #dedede var(--slider-fill-position));
+  background: transparent;
 }
 
 .input::-moz-range-track {
-  height: 8px;
+  height: var(--slider-track-height);
   border-radius: 999px;
-  background: linear-gradient(to right, #171717 var(--slider-fill-position), #dedede var(--slider-fill-position));
+  background: transparent;
 }
 
 .input::-webkit-slider-thumb {
-  width: 28px;
-  height: 20px;
-  margin-top: -6px;
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-height);
+  margin-top: calc((var(--slider-track-height) - var(--slider-thumb-height)) / 2);
   appearance: none;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--slider-thumb-radius);
   background: transparent;
 }
 
 .input::-moz-range-thumb {
-  width: 28px;
-  height: 20px;
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-height);
   box-sizing: border-box;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--slider-thumb-radius);
   background: transparent;
 }
 
 .control > .thumb {
   position: absolute;
+  z-index: 2;
+  /* 只缩小静止表面，保留布局、命中区域与展开后的玻璃尺寸。 */
+  --glass-rest-scale: 0.833333;
   top: 50%;
   left: var(--slider-progress);
-  width: 28px;
-  height: 20px;
-  border-radius: 9px;
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-height);
+  border-radius: var(--slider-thumb-radius);
   translate: calc(-1 * var(--slider-progress)) -50%;
 }
 

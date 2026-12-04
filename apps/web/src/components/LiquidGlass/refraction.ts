@@ -4,7 +4,7 @@ export function createRefractionMap(width: number, height: number, radius: numbe
   const mapHeight = Math.max(2, Math.min(512, Math.ceil(height * 2)));
   const data = new Uint8ClampedArray(mapWidth * mapHeight * 4);
   const corner = Math.max(1, Math.min(radius, width / 2, height / 2));
-  const bevel = Math.min(corner, height / 3, width / 3);
+  const bevel = Math.min(corner * 0.5, height / 5, width / 5);
 
   for (let y = 0; y < mapHeight; y += 1) {
     for (let x = 0; x < mapWidth; x += 1) {
@@ -16,7 +16,8 @@ export function createRefractionMap(width: number, height: number, radius: numbe
       const oy = Math.max(qy, 0);
       const length = Math.hypot(ox, oy);
       const distance = corner - length - Math.min(Math.max(qx, qy), 0);
-      const edge = distance > 0 ? Math.max(0, 1 - distance / bevel) : 0;
+      // 轮廓外延续弧面法线，避免圆角边界插值到中性色时出现一圈接缝。
+      const edge = Math.min(1, Math.max(0, 1 - distance / bevel));
       const strength = edge * edge * (3 - 2 * edge);
       const nx = length > 0 ? ox / length : Number(qx > qy);
       const ny = length > 0 ? oy / length : Number(qy >= qx);

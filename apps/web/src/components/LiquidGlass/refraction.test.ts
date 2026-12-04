@@ -26,6 +26,17 @@ describe('rounded glass refraction map', () => {
     expect(first.data[offset + 1]).toBeLessThan(128);
   });
 
+  it('concentrates refraction in the rim and continues normals across the silhouette', () => {
+    const map = createRefractionMap(48, 32, 16);
+    const red = (x: number, y: number) => map.data[(y * map.width + x) * 4];
+    // 距侧边约 7px 已恢复通透中心，靠边约 1px 仍有明确折射。
+    expect(red(14, 32)).toBe(128);
+    expect(red(2, 32)).toBeLessThan(64);
+    // 圆角裁切线外的法线仍连续，滤镜采样时不会突然混入中性色。
+    expect(red(0, 0)).toBeLessThan(128);
+    expect(map.data[1]).toBeLessThan(128);
+  });
+
   it('bounds texture size for large surfaces', () => {
     const map = createRefractionMap(1000, 600, 20);
     expect(map.width).toBe(512);
