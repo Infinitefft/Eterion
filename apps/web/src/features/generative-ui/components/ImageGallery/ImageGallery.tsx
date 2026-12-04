@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
+
 import { getImageTarget } from './getImageTarget';
 import styles from './ImageGallery.module.css';
 
@@ -152,15 +154,19 @@ function GalleryItem({ image }: { image: ImageItem }) {
 
   return (
     <figure className={styles.item}>
-      <div className={styles.media}>
-        {failed ? (
+      {failed ? (
+        <div className={styles.media}>
           <div className={styles.fallback} role='img' aria-label={image.alt}>
             图片暂时无法加载
           </div>
-        ) : (
-          <img src={image.url} alt={image.alt} loading='lazy' onError={() => setFailed(true)} />
-        )}
-      </div>
+        </div>
+      ) : (
+        <ImagePreview src={image.url} alt={image.alt} label={image.label}>
+          <button type='button' className={styles.media} aria-label={`查看大图：${image.label}`}>
+            <img src={image.url} alt={image.alt} loading='lazy' onError={() => setFailed(true)} />
+          </button>
+        </ImagePreview>
+      )}
       <figcaption>{image.label}</figcaption>
     </figure>
   );

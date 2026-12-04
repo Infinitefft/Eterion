@@ -23,7 +23,9 @@ describe('image gallery presentation', () => {
 
   it('omits navigation for a single image while retaining its caption', () => {
     const html = renderToStaticMarkup(<ImageGallery label='参考图片' images={images.slice(0, 1)} />);
-    expect(html).not.toContain('<button');
+    expect(html).not.toContain('aria-label="上一张图片"');
+    expect(html).not.toContain('aria-label="下一张图片"');
+    expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain('alt="第一张图片"');
     expect(html).toContain('第一张</figcaption>');
   });

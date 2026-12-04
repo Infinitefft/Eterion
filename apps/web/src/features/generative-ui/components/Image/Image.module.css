@@ -5,7 +5,10 @@
 }
 
 .media {
+  display: block;
   width: 100%;
+  padding: 0;
+  outline: none;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid #ededed;
@@ -23,6 +26,14 @@
 
 .media img {
   transition: transform 240ms ease;
+}
+
+button.media {
+  cursor: pointer;
+}
+
+button.media:focus-visible {
+  border-color: #171717;
 }
 
 .fallback {

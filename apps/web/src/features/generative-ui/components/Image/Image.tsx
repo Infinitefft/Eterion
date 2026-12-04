@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
+
 import styles from './Image.module.css';
 
 import type { ImageItem } from '../../types/nodes/image';
@@ -10,15 +12,19 @@ export function Image({ url, label, alt }: ImageItem) {
 
   return (
     <figure className={styles.image}>
-      <div className={styles.media}>
-        {failedUrl === url ? (
+      {failedUrl === url ? (
+        <div className={styles.media}>
           <div className={styles.fallback} role='img' aria-label={alt}>
             图片暂时无法加载
           </div>
-        ) : (
-          <img src={url} alt={alt} loading='lazy' onError={() => setFailedUrl(url)} />
-        )}
-      </div>
+        </div>
+      ) : (
+        <ImagePreview src={url} alt={alt} label={label}>
+          <button type='button' className={styles.media} aria-label={`查看大图：${label}`}>
+            <img src={url} alt={alt} loading='lazy' onError={() => setFailedUrl(url)} />
+          </button>
+        </ImagePreview>
+      )}
       <figcaption>{label}</figcaption>
     </figure>
   );
