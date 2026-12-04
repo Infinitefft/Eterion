@@ -102,7 +102,7 @@ export function ImageGallery({ label, images }: ImageGalleryProps) {
             disabled={!navigation.previous}
             onClick={() => move(-1)}
           >
-            <ChevronLeft size={16} aria-hidden='true' />
+            <ChevronLeft size={16} strokeWidth={2.5} aria-hidden='true' />
           </button>
         )}
         <div
@@ -141,7 +141,7 @@ export function ImageGallery({ label, images }: ImageGalleryProps) {
             disabled={!navigation.next}
             onClick={() => move(1)}
           >
-            <ChevronRight size={16} aria-hidden='true' />
+            <ChevronRight size={16} strokeWidth={2.5} aria-hidden='true' />
           </button>
         )}
       </div>

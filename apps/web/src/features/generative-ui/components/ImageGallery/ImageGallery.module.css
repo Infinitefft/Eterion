@@ -28,14 +28,14 @@
   top: calc(min(15rem, 85cqw) * 3 / 8);
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid #dedede;
+  border: 1.25px solid #000;
   border-radius: 50%;
   outline: none;
   background: #fff;
-  color: #737373;
+  color: #6b6b6b;
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   cursor: pointer;
   transition:
@@ -57,13 +57,14 @@
 }
 
 .arrow:hover:not(:disabled) {
-  border-color: #b5b5b5;
-  color: #171717;
+  border-color: #000;
+  color: #000;
   transform: scale(1.05);
 }
 
 .arrow:focus-visible {
-  border-color: #171717;
+  border-color: #000;
+  color: #000;
   background: #f5f5f5;
 }
 
@@ -173,8 +174,8 @@ button.media:focus-visible {
 
 @media (max-width: 480px) {
   .arrow {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 }
 
