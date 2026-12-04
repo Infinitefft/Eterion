@@ -24,8 +24,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.input {
+.control {
+  /* range 的可移动距离不包含拖动块宽度，轨道分界需跟随它的中心。 */
+  --slider-fill-position: calc(14px + (100% - 28px) * var(--slider-ratio));
+  position: relative;
   grid-column: 1 / -1;
+  display: block;
+  height: 1.25rem;
+  min-width: 0;
+}
+
+.input {
+  display: block;
   width: 100%;
   min-width: 0;
   height: 1.25rem;
@@ -38,13 +48,13 @@
 .input::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(to right, #171717 var(--slider-progress), #dedede var(--slider-progress));
+  background: linear-gradient(to right, #171717 var(--slider-fill-position), #dedede var(--slider-fill-position));
 }
 
 .input::-moz-range-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(to right, #171717 var(--slider-progress), #dedede var(--slider-progress));
+  background: linear-gradient(to right, #171717 var(--slider-fill-position), #dedede var(--slider-fill-position));
 }
 
 .input::-webkit-slider-thumb {
@@ -52,20 +62,28 @@
   height: 20px;
   margin-top: -6px;
   appearance: none;
-  border: 1px solid #d4d4d4;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
 }
 
 .input::-moz-range-thumb {
   width: 28px;
   height: 20px;
   box-sizing: border-box;
-  border: 1px solid #d4d4d4;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+
+.control > .thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--slider-progress);
+  width: 28px;
+  height: 20px;
+  border-radius: 9px;
+  translate: calc(-1 * var(--slider-progress)) -50%;
 }
 
 .input:focus-visible {
