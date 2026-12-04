@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import styles from './Input.module.css';
 
 interface InputProps {
@@ -7,26 +9,31 @@ interface InputProps {
   onValueChange: (value: string) => void;
 }
 
-export function Input({
-  label,
-  value,
-  error,
-  onValueChange
-}: InputProps) {
+export function Input({ label, value, error, onValueChange }: InputProps) {
+  const errorId = useId();
+  const placeholder = `请填写${label}`;
+
   return (
     <label className={styles.field}>
       <span className={styles.label}>{label}</span>
-      <input 
-        type="text" 
+      <input
+        type='text'
         className={styles.input}
         value={value}
-        // 将无效状态提供给浏览器的辅助功能。
+        placeholder={placeholder}
         aria-invalid={error !== undefined}
-        onChange={(event) => {
-          onValueChange(event.currentTarget.value);
-        }}
+        aria-describedby={error !== undefined ? errorId : undefined}
+        onChange={(event) => onValueChange(event.currentTarget.value)}
       />
-      {error !== undefined && <span>{error}</span>}
+      {error !== undefined && (
+        <span
+          id={errorId}
+          className={styles.error}
+          hidden={value === '' && error === placeholder}
+        >
+          {error}
+        </span>
+      )}
     </label>
-  )
+  );
 }

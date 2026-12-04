@@ -1,93 +1,181 @@
 .gallery {
-  width: min(100%, 34rem);
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
   margin: 0.75rem 0;
-  padding: 0.875rem;
-  border: 1px solid #e5e5e5;
-  border-radius: 0.75rem;
-  background: #fff;
+  padding: 0.25rem 1.125rem 0.5rem;
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.header h2 {
-  min-width: 0;
-  margin: 0;
-  color: #171717;
+.caption {
+  margin: 0 0 0.75rem;
+  color: #000;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-.controls { display: flex; gap: 0.375rem; }
+.carousel {
+  position: relative;
+  container-type: inline-size;
+  min-width: 0;
+}
 
-.controls button {
-  width: 1.875rem;
-  height: 1.875rem;
+.arrow {
+  position: absolute;
+  z-index: 2;
+  /* 对齐图片本身的中心，说明换行不会把箭头往下推。 */
+  top: calc(min(15rem, 85cqw) * 3 / 8);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid #dedede;
   border-radius: 50%;
+  outline: none;
   background: #fff;
-  color: #171717;
-  font: inherit;
+  color: #737373;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease,
+    transform 150ms ease;
 }
 
-.controls button:hover { background: #f0f0f0; }
+.previous {
+  left: 0;
+  translate: -50% -50%;
+}
+
+.next {
+  right: 0;
+  translate: 50% -50%;
+}
+
+.arrow:hover:not(:disabled) {
+  border-color: #b5b5b5;
+  color: #171717;
+  transform: scale(1.05);
+}
+
+.arrow:focus-visible {
+  border-color: #171717;
+  background: #f5f5f5;
+}
+
+.arrow:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.arrow:disabled {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 
 .track {
   display: flex;
   gap: 0.75rem;
+  min-width: 0;
   overflow-x: auto;
-  padding-bottom: 0.5rem;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: #a3a3a3 #f5f5f5;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track:focus-visible {
+  outline: 1px solid #b5b5b5;
+  outline-offset: 3px;
+  border-radius: 0.75rem;
 }
 
 .item {
-  flex: 0 0 min(13rem, 85%);
+  flex: 0 0 min(15rem, 85%);
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  border: 1px solid #ededed;
-  border-radius: 0.5rem;
   scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
-.item img,
+.media {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid #ededed;
+  border-radius: 0.75rem;
+  background: #f5f5f5;
+}
+
+.media img,
 .fallback {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   object-fit: cover;
-  background: #f0f0f0;
+}
+
+.media img {
+  transition: transform 240ms ease;
 }
 
 .fallback {
   display: grid;
   place-items: center;
+  padding: 0.75rem;
   color: #737373;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .item figcaption {
-  padding: 0.5rem 0.625rem;
-  color: #404040;
-  font-size: 0.75rem;
+  margin: 0.5rem 0 0;
+  color: #000;
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.controls button:focus-visible,
-.track:focus-visible {
-  outline: 2px solid #171717;
-  outline-offset: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .arrow {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 整个图片组都可触发显隐；仅键盘焦点保留按钮，避免点击后一直显示。 */
+  .gallery:hover .arrow:not(:disabled),
+  .gallery:has(:focus-visible) .arrow:not(:disabled) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .media:hover img {
+    transform: scale(1.04);
+  }
+}
+
+@media (max-width: 480px) {
+  .arrow {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow,
+  .media img {
+    transition: none;
+  }
+
+  .arrow:hover:not(:disabled),
+  .arrow:active:not(:disabled),
+  .media:hover img {
+    transform: none;
+  }
 }
