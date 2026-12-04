@@ -21,7 +21,7 @@ import './AuthDialog.less';
 type AuthMode = 'login' | 'register';
 
 const greetingPhrases = [
-  '欢迎来到 Eterion',
+  '欢迎来到 Tecum',
   '灵感，从一次对话开始',
   '让复杂的事情变得简单',
 ] as const;
@@ -34,13 +34,13 @@ type TypewriterState = {
 
 const authModeCopy = {
   login: {
-    title: '登录 Eterion',
+    title: '登录 Tecum',
     submit: '登录',
     switchPrompt: '还没有账号？',
     switchAction: '立即注册',
   },
   register: {
-    title: '注册 Eterion 账号',
+    title: '注册 Tecum 账号',
     submit: '注册并登录',
     switchPrompt: '已经有账号？',
     switchAction: '返回登录',
@@ -105,7 +105,7 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
         </button>
 
         <div className='auth-brand' aria-hidden='true'>
-          <img src='/eterion-logo-black-transparent.png' alt='' />
+          <img src='/tecum-logo.png' alt='' />
         </div>
         <TypewriterGreeting />
         <h2 className='sr-only' id={titleId}>

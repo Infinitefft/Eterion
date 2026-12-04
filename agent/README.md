@@ -1,6 +1,6 @@
-# Eterion Agent
+# Tecum Agent
 
-Eterion 的 Node.js + TypeScript Agent 模块。当前 HTTP 服务使用 Agent Runtime：
+Tecum 的 Node.js + TypeScript Agent 模块。当前 HTTP 服务使用 Agent Runtime：
 接收 Go 传入的本轮身份，主动查询原始聊天历史并组装上下文，由模型决定直接回答或调用网页工具，
 通过 SSE 输出项目自己的 `run.*`、`thinking.*`、`content.*`、`tool.*` 事件。
 
@@ -53,7 +53,7 @@ Prompt 直接放在组装处，不再为一段字符串单独建模块。
 
 ## 配置与运行
 
-需要 Node.js 22.12+、pnpm 10.20+。以下命令均在 `D:\Eterion\agent` 中执行：
+需要 Node.js 22.12+、pnpm 10.20+。以下命令均在 `D:\Tecum\agent` 中执行：
 
 ```powershell
 pnpm install

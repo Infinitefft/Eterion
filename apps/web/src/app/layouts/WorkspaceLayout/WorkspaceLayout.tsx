@@ -101,7 +101,7 @@ export function WorkspaceLayout() {
             aria-label='返回新会话'
             onClick={closeSidebarOnMobile}
           >
-            <span className='product-name'>Eterion</span>
+            <span className='product-name'>Tecum</span>
           </NavLink>
           <div className='sidebar-header-actions'>
             <SidebarTooltip label='隐藏侧边栏'>

@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Eterion API
+  title: Tecum API
   version: current
   description: |
-    Eterion Go 后端当前公开的 HTTP API 契约。
+    Tecum Go 后端当前公开的 HTTP API 契约。
 
     API 路径不使用版本号。受保护接口通过 Authorization 请求头携带
     Bearer JWT Access Token，并同时校验数据库中的会话和用户状态。
@@ -66,7 +66,7 @@ paths:
               $ref: "#/components/schemas/RegisterRequest"
             example:
               phone: "13800138000"
-              nickname: Eterion用户
+              nickname: Tecum用户
               password: example-password
       responses:
         "201":
@@ -789,7 +789,7 @@ components:
           minLength: 2
           maxLength: 32
           description: 昵称会执行 Unicode NFKC 规范化并按不区分大小写的值判重。
-          example: Eterion用户
+          example: Tecum用户
         password:
           type: string
           format: password
@@ -824,7 +824,7 @@ components:
           example: "13800138000"
         nickname:
           type: string
-          example: Eterion用户
+          example: Tecum用户
 
     AuthResponseData:
       type: object

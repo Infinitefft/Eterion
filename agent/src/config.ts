@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type { RagConfig } from './rag/types.js';
 
-const DEFAULT_SYSTEM_PROMPT = '你是 Eterion 的 AI 助手。请准确、清晰地回答用户问题。';
+const DEFAULT_SYSTEM_PROMPT = '你是 Tecum 的 AI 助手。请准确、清晰地回答用户问题。';
 
 export const MODEL_MAX_OUTPUT_TOKENS = 16384;
 
