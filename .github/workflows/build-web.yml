@@ -5,6 +5,10 @@ on:
 
 permissions:
   contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/infinitefft/tecum-web
 
 jobs:
   build:
@@ -14,5 +18,24 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v6
 
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "$GITHUB_ACTOR" \
+            --password-stdin
+
       - name: Build frontend image
-        run: docker build -f apps/web/Dockerfile -t tecum-web:check .
+        run: |
+          docker build \
+            -f apps/web/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            -t "$IMAGE_NAME:latest" \
+            -t "$IMAGE_NAME:$GITHUB_SHA" \
+            .
+
+      - name: Push frontend image
+        run: |
+          docker push "$IMAGE_NAME:$GITHUB_SHA"
+          docker push "$IMAGE_NAME:latest"
