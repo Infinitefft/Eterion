@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.pnpm-store
+.cache
+.run-records
+storage
+monitor
+tmp
+agent/prompts/system.local.md
