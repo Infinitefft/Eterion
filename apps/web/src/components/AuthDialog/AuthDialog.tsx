@@ -105,7 +105,7 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
         </button>
 
         <div className='auth-brand' aria-hidden='true'>
-          <img src='/tecum-logo.png' alt='' />
+          <img src='/brand/tecum-logo.png' alt='' />
         </div>
         <TypewriterGreeting />
         <h2 className='sr-only' id={titleId}>

@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Tecum",
+  "short_name": "Tecum",
+  "description": "与你同在的 AI 对话与工作伙伴",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#f4f7fb",
+  "icons": [
+    {
+      "src": "/brand/tecum-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
