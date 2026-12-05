@@ -9,9 +9,11 @@ COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY apps/web/ ./
+
+ENV VITE_IM_WS_URL=/api/chat/ws
+
 RUN pnpm build
 
-# 第二阶段：用 Web 服务器提供构建后的静态文件
 # 第二阶段：用 Nginx 提供前端静态文件和 API 转发
 FROM nginx:stable-alpine
 
